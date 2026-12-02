@@ -203,6 +203,7 @@ async fn main() {
 
     for artifact in &artifacts {
         let id = artifact["id"].as_u64().unwrap_or_default();
+        let name = artifact["name"].as_str().unwrap_or_default();
         let workflow_run_id = artifact["workflow_run"]["id"].as_u64().unwrap_or_default();
 
         println!("Downloading artifact {} from run {}...", id, workflow_run_id);
@@ -213,6 +214,11 @@ async fn main() {
                 eprintln!("{}", format!("Failed to create artifact directory: {:?}", e).red());
                 process::exit(1);
             });
+        }
+
+        if github_auth.is_empty() && name.ends_with(".geode") {
+            eprintln!("{}", "Downloading .geode files from artifacts requires a GitHub token. Please set the GODE_CHECK_GITHUB_TOKEN environment variable.".red());
+            process::exit(1);
         }
 
         let response: reqwest::Response;
@@ -284,20 +290,29 @@ async fn main() {
         }
         pb.finish_with_message("Download complete");
 
-        if !zip_data.get_ref().starts_with(b"PK") {
-            println!("{}", "Downloaded artifact is not a valid zip file:".yellow());
-            println!("{}", String::from_utf8_lossy(zip_data.get_ref()).yellow());
-            continue;
+        if name.ends_with(".geode") {
+            let artifact_file_path = artifact_path.join(name);
+            fs::write(&artifact_file_path, zip_data.get_ref()).unwrap_or_else(|e| {
+                eprintln!("{}", format!("Error writing artifact file: {:?}", e).red());
+                process::exit(1);
+            });
         }
+        else {
+            if !zip_data.get_ref().starts_with(b"PK") {
+                println!("{}", "Downloaded artifact is not a valid zip file:".yellow());
+                println!("{}", String::from_utf8_lossy(zip_data.get_ref()).yellow());
+                continue;
+            }
 
-        let mut zip = zip::ZipArchive::new(zip_data).unwrap_or_else(|e| {
-            eprintln!("{}", format!("Error reading zip archive: {:?}", e).red());
-            process::exit(1);
-        });
-        zip.extract(&artifact_path).unwrap_or_else(|e| {
-            eprintln!("{}", format!("Error extracting zip archive: {:?}", e).red());
-            process::exit(1);
-        });
+            let mut zip = zip::ZipArchive::new(zip_data).unwrap_or_else(|e| {
+                eprintln!("{}", format!("Error reading zip archive: {:?}", e).red());
+                process::exit(1);
+            });
+            zip.extract(&artifact_path).unwrap_or_else(|e| {
+                eprintln!("{}", format!("Error extracting zip archive: {:?}", e).red());
+                process::exit(1);
+            });
+        }
 
         geode_files.insert(id, fs::read_dir(&artifact_path).unwrap_or_else(|e| {
             eprintln!("{}", format!("Error reading artifact directory: {:?}", e).red());

@@ -28,7 +28,8 @@ jobs:
             runs-on: macos-latest
             id: macos-x64
             executable: gode-check
-            target: x86_64-apple-darwin
+            target: universal-apple-darwin
+            targets: x86_64-apple-darwin,aarch64-apple-darwin
 
           - name: Linux
             runs-on: ubuntu-latest
@@ -51,7 +52,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@v1
         with:
           toolchain: stable
-          targets: ${{ matrix.config.target }}
+          targets: ${{ matrix.config.targets || matrix.config.target }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -67,6 +68,7 @@ jobs:
           echo "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin" >> $GITHUB_PATH
 
       - name: Build
+        if: ${{ matrix.config.id != 'mac' }}
         run: |
           if [ "${{ matrix.config.target }}" = "x86_64-pc-windows-gnu" ]; then
             sudo rm -f /var/lib/man-db/auto-update
@@ -79,6 +81,17 @@ jobs:
           mkdir ./output
           VERSION=v$(grep '^version =' Cargo.toml | sed 's/version = "\(.*\)"/\1/')
           mv ./target/${{ matrix.config.target }}/release/${{ matrix.config.executable }} ./output/gode-check-${VERSION}${SUFFIX}
+
+      - name: Build (macOS)
+        if: ${{ matrix.config.id == 'mac' }}
+        run: |
+          cargo build --target x86_64-apple-darwin --target aarch64-apple-darwin --release
+          mkdir ./output
+          VERSION=v$(grep '^version =' Cargo.toml | sed 's/version = "\(.*\)"/\1/')
+          mv ./target/x86_64-apple-darwin/release/${{ matrix.config.executable }} ./output/gode-check-${VERSION}-x86_64-apple-darwin
+          mv ./target/aarch64-apple-darwin/release/${{ matrix.config.executable }} ./output/gode-check-${VERSION}-aarch64-apple-darwin
+          lipo -create ./output/gode-check-${VERSION}-x86_64-apple-darwin ./output/gode-check-${VERSION}-aarch64-apple-darwin -output ./output/gode-check-${VERSION}-universal-apple-darwin
+          lipo -info ./output/gode-check-${VERSION}-universal-apple-darwin
 
       - name: Upload
         uses: actions/upload-artifact@v7
