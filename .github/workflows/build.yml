@@ -91,6 +91,7 @@ jobs:
           mv ./target/x86_64-apple-darwin/release/${{ matrix.config.executable }} ./output/gode-check-${VERSION}-x86_64-apple-darwin
           mv ./target/aarch64-apple-darwin/release/${{ matrix.config.executable }} ./output/gode-check-${VERSION}-aarch64-apple-darwin
           lipo -create ./output/gode-check-${VERSION}-x86_64-apple-darwin ./output/gode-check-${VERSION}-aarch64-apple-darwin -output ./output/gode-check-${VERSION}-universal-apple-darwin
+          rm ./output/gode-check-${VERSION}-x86_64-apple-darwin ./output/gode-check-${VERSION}-aarch64-apple-darwin
           lipo -info ./output/gode-check-${VERSION}-universal-apple-darwin
 
       - name: Upload
