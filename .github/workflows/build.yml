@@ -26,7 +26,7 @@ jobs:
 
           - name: macOS
             runs-on: macos-latest
-            id: macos-x64
+            id: macos-universal
             executable: gode-check
             target: universal-apple-darwin
             targets: x86_64-apple-darwin,aarch64-apple-darwin
@@ -68,7 +68,7 @@ jobs:
           echo "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin" >> $GITHUB_PATH
 
       - name: Build
-        if: ${{ matrix.config.id != 'mac' }}
+        if: ${{ matrix.config.id != 'macos-universal' }}
         run: |
           if [ "${{ matrix.config.target }}" = "x86_64-pc-windows-gnu" ]; then
             sudo rm -f /var/lib/man-db/auto-update
@@ -83,7 +83,7 @@ jobs:
           mv ./target/${{ matrix.config.target }}/release/${{ matrix.config.executable }} ./output/gode-check-${VERSION}${SUFFIX}
 
       - name: Build (macOS)
-        if: ${{ matrix.config.id == 'mac' }}
+        if: ${{ matrix.config.id == 'macos-universal' }}
         run: |
           cargo build --target x86_64-apple-darwin --target aarch64-apple-darwin --release
           mkdir ./output
